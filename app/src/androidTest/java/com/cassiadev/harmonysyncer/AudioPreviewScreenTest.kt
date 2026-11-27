@@ -519,7 +519,17 @@ class AudioPreviewScreenTest {
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
                 val layouts = mutableListOf<TextLayoutResult>()
                 assertTrue(getLayout(layouts))
-                assertFalse(layouts.single().hasVisualOverflow)
+                val layout = layouts.single()
+                assertFalse("Preview label is clipped vertically", layout.didOverflowHeight)
+                // Compose can rebuild the paragraph at the maximum width, wider than the measured Text.
+                for (line in 0 until layout.lineCount) {
+                    val left = layout.getLineLeft(line)
+                    val right = layout.getLineRight(line)
+                    assertTrue(
+                        "Preview label line $line spans $left..$right px in ${layout.size.width} px",
+                        left >= -1f && right <= layout.size.width + 1f,
+                    )
+                }
             }
         compose.onNodeWithText("박자 미리보기").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             .performTouchInput { click() }
