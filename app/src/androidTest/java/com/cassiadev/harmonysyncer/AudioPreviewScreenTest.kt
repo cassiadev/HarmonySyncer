@@ -19,11 +19,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -40,6 +42,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
@@ -54,8 +58,10 @@ import com.cassiadev.harmonysyncer.audio.TrackSlot
 import com.cassiadev.harmonysyncer.ui.AudioPreviewScreen
 import com.cassiadev.harmonysyncer.ui.AudioPreviewTags
 import com.cassiadev.harmonysyncer.ui.BeatsPerBarChoice
+import com.cassiadev.harmonysyncer.ui.MetronomePreviewControls
 import com.cassiadev.harmonysyncer.ui.theme.HarmonySyncerTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -408,9 +414,12 @@ class AudioPreviewScreenTest {
         compose.onNodeWithText("메트로놈 · 120 BPM · 4박 · 켬").assertExists()
         openMetronomeSheet()
 
+        compose.onNode(hasText("메트로놈 설정") and isHeading()).assertExists()
+        compose.onNodeWithText("설정은 자동으로 저장됩니다.").assertExists()
         compose.onNodeWithText("녹음할 때 사용").assertExists()
         compose.onNodeWithText("두드려서 BPM 정하기").assertExists()
         compose.onNodeWithText(CLICK_HINT).assertExists()
+        compose.onNodeWithText("이 화면을 닫으면 미리보기가 멈춥니다.").assertExists()
     }
 
     @Test
@@ -469,16 +478,52 @@ class AudioPreviewScreenTest {
     }
 
     @Test
-    fun startButtonFollowsThePhase() {
+    fun previewButtonStartsAndStopsTheMetronome() {
         var starts = 0
-        val state = show(PreviewUiState(), onStartMetronome = { starts++ })
+        var stops = 0
+        val state = show(
+            PreviewUiState(metronome = MetronomeSettings(beatsPerBar = 6, clickOn = false)),
+            onStartMetronome = { starts++ },
+            onStopMetronome = { stops++ },
+        )
         openMetronomeSheet()
 
-        compose.onNodeWithText("메트로놈 시작").performScrollTo().performClick()
+        compose.onNodeWithText("박자 미리보기").performScrollTo().performClick()
         assertEquals(1, starts)
-        state.value = state.value.copy(phase = PreviewPhase.Metronome(null))
+        state.value = state.value.copy(phase = PreviewPhase.Metronome(System.nanoTime()))
 
-        compose.onNodeWithText("메트로놈 정지").assertExists()
+        compose.onNodeWithTag(AudioPreviewTags.METRONOME_BEATS).assertExists()
+        compose.onNodeWithText("미리보기 정지").performClick()
+        assertEquals(1, stops)
+    }
+
+    @Test
+    fun previewButtonFitsAndCanBeTappedAtLargeFontOnANarrowSheet() {
+        var starts = 0
+        compose.setContent {
+            HarmonySyncerTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                    Box(modifier = Modifier.width(252.dp)) {
+                        MetronomePreviewControls(
+                            settings = MetronomeSettings(beatsPerBar = 6),
+                            running = null,
+                            onStart = { starts++ },
+                            onStop = {},
+                        )
+                    }
+                }
+            }
+        }
+
+        compose.onNodeWithText("박자 미리보기", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                assertTrue(getLayout(layouts))
+                assertFalse(layouts.single().hasVisualOverflow)
+            }
+        compose.onNodeWithText("박자 미리보기").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            .performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, starts) }
     }
 
     @Test

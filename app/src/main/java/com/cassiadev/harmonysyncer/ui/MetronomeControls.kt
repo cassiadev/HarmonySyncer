@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -21,7 +23,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -126,7 +128,6 @@ fun MetronomeSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val running = phase as? PreviewPhase.Metronome
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -140,12 +141,19 @@ fun MetronomeSheet(
                 .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                stringResource(R.string.metronome_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    stringResource(R.string.metronome_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    stringResource(R.string.metronome_auto_save),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
             SwitchRow(stringResource(R.string.metronome_use), settings.useForRecording) {
                 onChange(settings.copy(useForRecording = it))
             }
@@ -189,12 +197,41 @@ fun MetronomeSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
-            BeatDisplay(settings.bpm, settings.beatsPerBar, running?.startNanos, showCountIn = false)
-            Button(
-                onClick = if (running != null) onStop else onStart,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text(stringResource(if (running != null) R.string.metronome_stop else R.string.metronome_start)) }
+            MetronomePreviewControls(settings, phase as? PreviewPhase.Metronome, onStart, onStop)
         }
+    }
+}
+
+@Composable
+internal fun MetronomePreviewControls(
+    settings: MetronomeSettings,
+    running: PreviewPhase.Metronome?,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val icon = if (running == null) R.drawable.ic_play else R.drawable.ic_stop
+    val label = if (running == null) R.string.metronome_preview_start else R.string.metronome_preview_stop
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            BeatDisplay(settings.bpm, settings.beatsPerBar, running?.startNanos, showCountIn = false)
+            OutlinedButton(
+                onClick = if (running == null) onStart else onStop,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(label))
+            }
+        }
+        Text(
+            stringResource(R.string.metronome_preview_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

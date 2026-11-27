@@ -834,9 +834,11 @@ class AudioPreviewControllerTest {
     }
 
     @Test
-    fun `metronome take freezes settings and reports the count-in start`() = runTest {
-        val settings = MetronomeSettings(useForRecording = true, clickOn = false)
-        val harness = FakeAudioHarness(this, metronome = settings)
+    fun `metronome take uses the settings saved without a preview and freezes them`() = runTest {
+        val settings = MetronomeSettings(useForRecording = true, bpm = 100, beatsPerBar = 3, clickOn = false)
+        val harness = FakeAudioHarness(this)
+        harness.controller.updateMetronome(settings)
+        assertEquals(listOf(settings), harness.savedMetronome)
         harness.now = 5_000_000_000
         harness.anchoredRecordBlock = { _, shouldStop, _, anchor ->
             checkNotNull(anchor).stamp.complete(CaptureStamp(48_000, FrameTime(0, 4_900_000_000), measured = true))
