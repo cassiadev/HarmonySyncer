@@ -62,7 +62,8 @@
     <string name="metronome_summary">메트로놈 · %1$d BPM · %2$d박 · %3$s</string>
     <string name="metronome_on">켬</string>
     <string name="metronome_off">끔</string>
-    <string name="metronome_title">메트로놈</string>
+    <string name="metronome_title">메트로놈 설정</string>
+    <string name="metronome_auto_save">설정은 자동으로 저장됩니다.</string>
     <string name="metronome_use">녹음할 때 사용</string>
     <string name="bpm_decrease">BPM 낮추기</string>
     <string name="bpm_increase">BPM 높이기</string>
@@ -72,8 +73,9 @@
     <string name="beats_value">%1$d박</string>
     <string name="click_sound">클릭음</string>
     <string name="click_hint">녹음 중에는 이어폰으로 나갈 때만 납니다. 블루투스 스피커로는 녹음에 섞일 수 있습니다</string>
-    <string name="metronome_start">메트로놈 시작</string>
-    <string name="metronome_stop">메트로놈 정지</string>
+    <string name="metronome_preview_start">박자 미리보기</string>
+    <string name="metronome_preview_stop">미리보기 정지</string>
+    <string name="metronome_preview_hint">이 화면을 닫으면 미리보기가 멈춥니다.</string>
     <string name="metronome_preparing">준비 중</string>
     <string name="count_in">카운트인 %1$d/%2$d</string>
 </resources>
