@@ -3,6 +3,7 @@ package com.cassiadev.harmonysyncer
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -498,16 +500,15 @@ class AudioPreviewScreenTest {
     }
 
     @Test
-    fun previewButtonFitsAndCanBeTappedAtLargeFontOnANarrowSheet() {
-        var starts = 0
+    fun previewButtonSitsBesideTheBeatIndicatorsWhenThereIsRoom() {
         compose.setContent {
             HarmonySyncerTheme {
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
-                    Box(modifier = Modifier.width(252.dp)) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f)) {
+                    Box(modifier = Modifier.requiredWidth(336.dp)) {
                         MetronomePreviewControls(
                             settings = MetronomeSettings(beatsPerBar = 6),
                             running = null,
-                            onStart = { starts++ },
+                            onStart = {},
                             onStop = {},
                         )
                     }
@@ -515,25 +516,61 @@ class AudioPreviewScreenTest {
             }
         }
 
-        compose.onNodeWithText("박자 미리보기", useUnmergedTree = true)
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
-                val layouts = mutableListOf<TextLayoutResult>()
-                assertTrue(getLayout(layouts))
-                val layout = layouts.single()
-                assertFalse("Preview label is clipped vertically", layout.didOverflowHeight)
-                // Compose can rebuild the paragraph at the maximum width, wider than the measured Text.
-                for (line in 0 until layout.lineCount) {
-                    val left = layout.getLineLeft(line)
-                    val right = layout.getLineRight(line)
-                    assertTrue(
-                        "Preview label line $line spans $left..$right px in ${layout.size.width} px",
-                        left >= -1f && right <= layout.size.width + 1f,
-                    )
+        val beats = compose.onNodeWithTag(AudioPreviewTags.METRONOME_BEATS).getUnclippedBoundsInRoot()
+        val button = compose.onNodeWithText("박자 미리보기").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Preview button $button should sit beside the beat indicators $beats",
+            (button.left >= beats.right || button.right <= beats.left) &&
+                button.top < beats.bottom && button.bottom > beats.top,
+        )
+    }
+
+    @Test
+    fun previewButtonWrapsAndBothLabelsFitAtLargeFontOnANarrowSheet() {
+        var running by mutableStateOf<PreviewPhase.Metronome?>(null)
+        compose.setContent {
+            HarmonySyncerTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                    Box(modifier = Modifier.width(252.dp)) {
+                        MetronomePreviewControls(
+                            settings = MetronomeSettings(beatsPerBar = 6),
+                            running = running,
+                            onStart = { running = PreviewPhase.Metronome(startNanos = null) },
+                            onStop = { running = null },
+                        )
+                    }
                 }
             }
-        compose.onNodeWithText("박자 미리보기").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-            .performTouchInput { click() }
-        compose.runOnIdle { assertEquals(1, starts) }
+        }
+
+        for (label in listOf("박자 미리보기", "미리보기 정지")) {
+            val beats = compose.onNodeWithTag(AudioPreviewTags.METRONOME_BEATS).getUnclippedBoundsInRoot()
+            val button = compose.onNodeWithText(label).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            val buttonBounds = button.getUnclippedBoundsInRoot()
+            assertTrue(
+                "$label button $buttonBounds should wrap below the beat indicators $beats",
+                buttonBounds.top >= beats.bottom,
+            )
+
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
+                    val layouts = mutableListOf<TextLayoutResult>()
+                    assertTrue(getLayout(layouts))
+                    val layout = layouts.single()
+                    assertFalse("$label is clipped vertically", layout.didOverflowHeight)
+                    // Compose can rebuild the paragraph at the maximum width, wider than the measured Text.
+                    for (line in 0 until layout.lineCount) {
+                        val left = layout.getLineLeft(line)
+                        val right = layout.getLineRight(line)
+                        assertTrue(
+                            "$label line $line spans $left..$right px in ${layout.size.width} px",
+                            left >= -1f && right <= layout.size.width + 1f,
+                        )
+                    }
+                }
+            button.performTouchInput { click() }
+        }
+        compose.onNodeWithText("박자 미리보기").assertIsDisplayed()
     }
 
     @Test
