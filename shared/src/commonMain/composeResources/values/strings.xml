@@ -73,6 +73,7 @@
     <string name="beats_value">%1$d박</string>
     <string name="click_sound">클릭음</string>
     <string name="click_hint">녹음 중에는 이어폰으로 나갈 때만 납니다. 블루투스 스피커로는 녹음에 섞일 수 있습니다</string>
+    <string name="click_hint_ios">녹음 중 아이폰 스피커의 클릭음은 꺼집니다. 일부 블루투스 연결에서는 미리보기의 클릭음이 들려도 녹음 중에는 카운트인과 박자가 화면에만 표시됩니다.</string>
     <string name="metronome_preview_start">박자 미리보기</string>
     <string name="metronome_preview_stop">미리보기 정지</string>
     <string name="metronome_preview_hint">이 화면을 닫으면 미리보기가 멈춥니다.</string>

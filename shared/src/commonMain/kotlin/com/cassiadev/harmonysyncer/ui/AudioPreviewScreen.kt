@@ -65,6 +65,7 @@ import com.cassiadev.harmonysyncer.audio.PreviewPhase
 import com.cassiadev.harmonysyncer.audio.PreviewUiState
 import com.cassiadev.harmonysyncer.audio.TrackSlot
 import com.cassiadev.harmonysyncer.resources.Res
+import com.cassiadev.harmonysyncer.resources.click_hint
 import com.cassiadev.harmonysyncer.resources.export_lock_notice
 import com.cassiadev.harmonysyncer.resources.export_mix
 import com.cassiadev.harmonysyncer.resources.ic_check
@@ -113,6 +114,7 @@ import com.cassiadev.harmonysyncer.ui.theme.LocalHarmonyExtraColors
 import com.cassiadev.harmonysyncer.ui.theme.tintOver
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -163,6 +165,7 @@ fun AudioPreviewScreen(
     onMetronomeChange: (MetronomeSettings) -> Unit = {},
     onStartMetronome: () -> Unit = {},
     onStopMetronome: () -> Unit = {},
+    metronomeClickHint: StringResource = Res.string.click_hint,
     onExport: () -> Unit = {},
 ) {
     val bothSelected = state.trackA != null && state.trackB != null
@@ -382,6 +385,7 @@ fun AudioPreviewScreen(
             onChange = onMetronomeChange,
             onStart = onStartMetronome,
             onStop = onStopMetronome,
+            clickHint = metronomeClickHint,
             onDismiss = {
                 onStopMetronome()
                 metronomeOpen = false

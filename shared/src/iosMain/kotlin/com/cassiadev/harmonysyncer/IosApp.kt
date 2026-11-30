@@ -22,6 +22,8 @@ import com.cassiadev.harmonysyncer.audio.MetronomeSettings
 import com.cassiadev.harmonysyncer.audio.TrackSlot
 import com.cassiadev.harmonysyncer.audio.normalizePreviewRates
 import com.cassiadev.harmonysyncer.audio.preparePreview
+import com.cassiadev.harmonysyncer.resources.Res
+import com.cassiadev.harmonysyncer.resources.click_hint_ios
 import com.cassiadev.harmonysyncer.ui.AudioPreviewScreen
 import com.cassiadev.harmonysyncer.ui.theme.HarmonySyncerTheme
 import kotlinx.coroutines.CoroutineScope
@@ -115,6 +117,7 @@ fun makeHarmonySyncerViewController(): UIViewController = ComposeUIViewControlle
                 onMetronomeChange = session::updateMetronome,
                 onStartMetronome = session::startMetronome,
                 onStopMetronome = session::stopMetronome,
+                metronomeClickHint = Res.string.click_hint_ios,
                 onExport = session::exportMix,
             )
         }

@@ -69,7 +69,6 @@ import com.cassiadev.harmonysyncer.resources.beats_value
 import com.cassiadev.harmonysyncer.resources.bpm_decrease
 import com.cassiadev.harmonysyncer.resources.bpm_increase
 import com.cassiadev.harmonysyncer.resources.bpm_value
-import com.cassiadev.harmonysyncer.resources.click_hint
 import com.cassiadev.harmonysyncer.resources.click_sound
 import com.cassiadev.harmonysyncer.resources.count_in
 import com.cassiadev.harmonysyncer.resources.ic_add
@@ -88,6 +87,7 @@ import com.cassiadev.harmonysyncer.resources.metronome_summary
 import com.cassiadev.harmonysyncer.resources.metronome_title
 import com.cassiadev.harmonysyncer.resources.metronome_use
 import com.cassiadev.harmonysyncer.resources.tap_tempo
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -150,6 +150,7 @@ fun MetronomeSheet(
     onChange: (MetronomeSettings) -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    clickHint: StringResource,
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -218,7 +219,7 @@ fun MetronomeSheet(
             BeatsPerBarChoice(settings.beatsPerBar) { onChange(settings.copy(beatsPerBar = it)) }
             SwitchRow(stringResource(Res.string.click_sound), settings.clickOn) { onChange(settings.copy(clickOn = it)) }
             Text(
-                stringResource(Res.string.click_hint),
+                stringResource(clickHint),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
