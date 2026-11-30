@@ -460,14 +460,12 @@ private class CaptureRing(val sampleRate: Int) {
             interrupted.store(true)
             return
         }
-        nextSampleTime = if (time?.sampleTimeValid == true) {
-            val expected = nextSampleTime
-            if (expected != null && time.sampleTime != expected) {
-                interrupted.store(true)
-                return
-            }
-            time.sampleTime + count
-        } else null
+        val sampleTime = if (time?.sampleTimeValid == true) time.sampleTime else null
+        val expected = nextSampleTime
+        if (sampleTime != null && expected != null && sampleTime != expected) {
+            interrupted.store(true)
+            return
+        }
         val floats = buffer.floatChannelData
         val shorts = buffer.int16ChannelData
         if (floats == null && shorts == null) {
@@ -501,6 +499,8 @@ private class CaptureRing(val sampleRate: Int) {
         } else if (fallbackStamp.load() == null) {
             fallbackStamp.store(CaptureStamp(sampleRate, FrameTime(first.toLong() + count, monotonicTimeNanos()), measured = false))
         }
+        // Advance the sample clock with the frames made available to the recording worker.
+        nextSampleTime = sampleTime?.plus(count)
         writeFrame.store(first + count)
     }
 
