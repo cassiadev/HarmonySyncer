@@ -7,6 +7,10 @@ build/
 .idea/
 *.iml
 
+# Xcode user settings
+xcuserdata/
+/iosApp/HarmonySyncer/Signing.local.xcconfig
+
 # Local SDK configuration
 local.properties
 

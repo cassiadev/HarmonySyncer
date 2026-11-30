@@ -16,6 +16,17 @@ import org.junit.Test
 
 class WavPcmReaderTest {
     @Test
+    fun `the byte array entry point decodes the complete wave and rejects trailing data`() {
+        val bytes = buildWave(buildFormatChunk(rate = 44_100), buildDataChunk(shortArrayOf(-257, 1, 257)))
+
+        val clip = readWavPcm16(bytes)
+
+        assertEquals(44_100, clip.sampleRate)
+        assertArrayEquals(shortArrayOf(-257, 1, 257), clip.samples)
+        assertThrows(IllegalArgumentException::class.java) { readWavPcm16(bytes + 1.toByte()) }
+    }
+
+    @Test
     fun `decodes signed little endian samples at the declared sample rate`() {
         val samples = shortArrayOf(Short.MIN_VALUE, -1, 0, 1, Short.MAX_VALUE)
         for (rate in intArrayOf(8_000, 16_000, 44_100, 48_000, 96_000, 192_000)) {

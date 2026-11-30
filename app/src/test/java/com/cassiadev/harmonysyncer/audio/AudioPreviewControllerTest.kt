@@ -499,7 +499,7 @@ class AudioPreviewControllerTest {
 
     @Test
     fun `builds the recording name from slot and time`() {
-        assertEquals("HarmonySyncer-A-20261026-153012", buildRecordingBaseName(TrackSlot.A, LocalDateTime.of(2026, 10, 26, 15, 30, 12)))
+        assertEquals("HarmonySyncer-A-20261026-153012", buildRecordingBaseName(TrackSlot.A, formatFileTimestamp(LocalDateTime.of(2026, 10, 26, 15, 30, 12))))
     }
 
     @Test
@@ -1371,7 +1371,7 @@ class AudioPreviewControllerTest {
                 recoverCalls++
                 recoverBlock()
             },
-            currentTime = { LocalDateTime.of(2026, 10, 26, 15, 30, 12) },
+            fileTimestamp = { "20261026-153012" },
             loadMetronome = { metronome },
             saveMetronome = { savedMetronome += it },
             // Plays until told to stop, like the real blocking click track.

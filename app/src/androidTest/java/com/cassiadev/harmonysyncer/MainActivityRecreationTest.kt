@@ -30,6 +30,7 @@ import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.platform.app.InstrumentationRegistry
 import com.cassiadev.harmonysyncer.audio.AudioPreviewController
+import com.cassiadev.harmonysyncer.audio.formatFileTimestamp
 import com.cassiadev.harmonysyncer.audio.LoadedAudioFile
 import com.cassiadev.harmonysyncer.audio.MIX_EXPORTED_NOTICE
 import com.cassiadev.harmonysyncer.audio.MetronomeSettings
@@ -288,6 +289,7 @@ class MainActivityRecreationTest {
                 ioDispatcher = Dispatchers.IO,
                 renderDispatcher = Dispatchers.Default,
                 loadFile = loadFile,
+                fileTimestamp = { formatFileTimestamp() },
                 render = { a, _, _ -> a },
                 playPreview = playPreview,
                 stopPlayback = stopPlayback,

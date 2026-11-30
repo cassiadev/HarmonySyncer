@@ -90,11 +90,11 @@ class ClickTrackTest {
         render(0, 1_120, 1_000, whole)
         val onePass = render(1_120, 4_000, moved, whole)
 
+        val accent = render(0, clickFrames.toLong(), 0, ClickCursor())
+        val regular = render(24_000, 24_000L + clickFrames, 0, ClickCursor())
         val expected = ShortArray(4_000 - 1_120) { index ->
             val frame = 1_120 + index
-            var sum = 0
-            if (frame - 1_000 in 0 until clickFrames) sum += clickSampleAt(frame - 1_000, accent = true, rate)
-            if (frame - 1_240 in 0 until clickFrames) sum += clickSampleAt(frame - 1_240, accent = false, rate)
+            val sum = accent.getOrElse(frame - 1_000) { 0 } + regular.getOrElse(frame - 1_240) { 0 }
             sum.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
         assertArrayEquals(expected, chunked)
