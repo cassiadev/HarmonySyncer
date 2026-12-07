@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "HarmonySyncer"
-include(":app")
+include(":app", ":shared", ":shared-tests")

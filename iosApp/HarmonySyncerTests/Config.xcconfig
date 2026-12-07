@@ -1,0 +1,17 @@
+// Included first so this target's own PRODUCT_BUNDLE_IDENTIFIER always takes precedence over local signing overrides.
+#include? "../HarmonySyncer/Signing.local.xcconfig"
+
+BUNDLE_LOADER = $(TEST_HOST)
+CLANG_ENABLE_MODULES = YES
+CODE_SIGN_STYLE = Automatic
+CURRENT_PROJECT_VERSION = 1
+GENERATE_INFOPLIST_FILE = YES
+IPHONEOS_DEPLOYMENT_TARGET = 15.0
+MARKETING_VERSION = 1.0
+PRODUCT_BUNDLE_IDENTIFIER = com.cassiadev.harmonysyncer.tests
+PRODUCT_NAME = HarmonySyncerTests
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos
+SWIFT_VERSION = 5.0
+TARGETED_DEVICE_FAMILY = 1
+TEST_HOST = $(BUILT_PRODUCTS_DIR)/HarmonySyncerTestHost.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HarmonySyncerTestHost

@@ -2,7 +2,7 @@
 
 [English](README.md) | 한국어
 
-HarmonySyncer는 음성 녹음의 타이밍을 맞추고 혼합하는 Android 프로토타입입니다.
+HarmonySyncer는 Android와 iPhone에서 음성 녹음의 타이밍을 맞추고 혼합하는 앱입니다.
 시스템 파일 선택기로 두 녹음을 고르고 음량과 상대 시작 위치를 조절해 혼합 결과를 들을 수 있습니다.
 
 앱은 두 파일의 지정 시작 지점을 모두 `0`으로 두고 정렬해 각 파일의 원래 시작 부분을
@@ -63,14 +63,14 @@ Dagstuhl ChoirSet의 브루크너 「Locus iste」에서 같은 마디로 자른
 
 ### 필요한 환경
 
-- 프로젝트의 Android Gradle Plugin 9.4.1을 지원하는 Android Studio.
+- 프로젝트의 Android Gradle Plugin 9.5.3을 지원하는 Android Studio.
 - JDK 21. [app/build.gradle.kts](app/build.gradle.kts)의 Java 소스·바이트코드 호환성 설정과
   [gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties)의 Gradle 데몬 버전에
   맞춘 환경입니다.
 - 빌드용 Android SDK Platform 37.
 - 앱 실행용 Android API 29 이상의 기기 또는 에뮬레이터.
 
-Gradle 래퍼가 Gradle 9.8.1을 선택하므로 Gradle을 별도로 설치할 필요는 없습니다.
+Gradle 래퍼가 Gradle 9.9.3을 선택하므로 Gradle을 별도로 설치할 필요는 없습니다.
 첫 빌드에서는 빌드 의존성을 내려받기 위한 인터넷 연결이 필요합니다.
 
 ### Android Studio
@@ -96,6 +96,21 @@ Windows에서는 `./gradlew` 대신 `gradlew.bat`를 사용합니다.
 JUnit 결과 보고서는 `app/build/reports/tests/testDebugUnitTest/index.html`에 생성됩니다.
 단위 테스트는 개발 컴퓨터에서 실행하며 Android 기기가 필요하지 않습니다.
 
+### iPhone 빌드
+
+macOS에 Xcode를 준비하고 `JAVA_HOME`을 JDK 21 경로로 지정합니다.
+저장소 루트에서 서명 없이 iPhone 기기용 앱을 빌드합니다.
+
+```sh
+xcodebuild -project iosApp/HarmonySyncer.xcodeproj -scheme HarmonySyncer \
+  -configuration Debug -destination 'generic/platform=iOS' \
+  -derivedDataPath iosApp/build CODE_SIGNING_ALLOWED=NO build
+```
+
+앱은 `iosApp/build/Build/Products/Debug-iphoneos/HarmonySyncer.app`에 생성됩니다.
+실제 iPhone에 설치하려면 개발 팀과 프로비저닝 프로파일이 필요합니다.
+iPhone에서 완료된 녹음과 합본은 **파일 → 나의 iPhone → HarmonySyncer**에 표시됩니다.
+
 ## 포함된 음원
 
 프로젝트에는 Dagstuhl ChoirSet의 *Locus Iste* 녹음에서 발췌한 실제 소프라노·알토
@@ -104,7 +119,6 @@ JUnit 결과 보고서는 `app/build/reports/tests/testDebugUnitTest/index.html`
 
 PCM 파일은 프로젝트에 포함돼 있습니다. Python과 FFmpeg는 개발자가 이 파일들을
 다시 만들 때만 사용하며, Android 앱의 빌드나 실행에는 필요하지 않습니다.
-현재 앱은 외부 WAV·M4A 파일을 선택하는 UI를 제공하며, 포함 음원 데모 버튼은 없습니다.
 출처, 저작자 표시, 기준점, 파일 형식, 재생성 방법은
 [음원 설명서](app/src/main/assets/vocals/README.ko.md)에 정리돼 있습니다.
 
@@ -112,11 +126,11 @@ PCM 파일은 프로젝트에 포함돼 있습니다. Python과 FFmpeg는 개발
 
 | 역할 | 파일 |
 | --- | --- |
-| 화면과 생명주기 | [MainActivity](app/src/main/java/com/cassiadev/harmonysyncer/MainActivity.kt), [AudioPreviewScreen](app/src/main/java/com/cassiadev/harmonysyncer/ui/AudioPreviewScreen.kt) |
-| 파일 읽기와 검증 | [AudioFileLoader](app/src/main/java/com/cassiadev/harmonysyncer/audio/AudioFileLoader.kt), [WavPcmReader](app/src/main/java/com/cassiadev/harmonysyncer/audio/WavPcmReader.kt), [M4aPcmReader](app/src/main/java/com/cassiadev/harmonysyncer/audio/M4aPcmReader.kt) |
-| 혼합과 미리 듣기 상태 | [PcmPreview](app/src/main/java/com/cassiadev/harmonysyncer/audio/PcmPreview.kt), [PcmResampler](app/src/main/java/com/cassiadev/harmonysyncer/audio/PcmResampler.kt), [AudioPreviewController](app/src/main/java/com/cassiadev/harmonysyncer/audio/AudioPreviewController.kt) |
-| 재생 | [PcmPreviewPlayer](app/src/main/java/com/cassiadev/harmonysyncer/audio/PcmPreviewPlayer.kt): 완료·취소 시 재생 자원 해제 |
-| 회귀 테스트 | [음성 테스트](app/src/test/java/com/cassiadev/harmonysyncer/audio), [실단말 테스트](app/src/androidTest/java/com/cassiadev/harmonysyncer) |
+| 화면과 생명주기 | [Android 진입점](app/src/main/java/com/cassiadev/harmonysyncer/MainActivity.kt), [iPhone 진입점](shared/src/iosMain/kotlin/com/cassiadev/harmonysyncer/IosApp.kt), [공통 화면](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/ui/AudioPreviewScreen.kt) |
+| 파일 읽기와 검증 | [Android 파일 읽기](app/src/main/java/com/cassiadev/harmonysyncer/audio/AudioFileLoader.kt), [iPhone 오디오 리포지토리](shared/src/iosMain/kotlin/com/cassiadev/harmonysyncer/audio/IosAudioRepository.kt), [공통 WAV 해석](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/WavPcmParser.kt) |
+| 혼합과 미리 듣기 상태 | [PcmPreview](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/PcmPreview.kt), [PcmResampler](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/PcmResampler.kt), [AudioPreviewSession](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/AudioPreviewSession.kt) |
+| 재생 | [Android 재생](app/src/main/java/com/cassiadev/harmonysyncer/audio/PcmPreviewPlayer.kt), [iPhone 오디오](shared/src/iosMain/kotlin/com/cassiadev/harmonysyncer/audio/IosAudio.kt): 완료·취소 시 재생 자원 해제 |
+| 회귀 테스트 | [공통 테스트](shared-tests/src/commonMain/kotlin/com/cassiadev/harmonysyncer/tests), [Android 단위 테스트](app/src/test/java/com/cassiadev/harmonysyncer/audio), [Android 실단말 테스트](app/src/androidTest/java/com/cassiadev/harmonysyncer), [iPhone 테스트](iosApp/HarmonySyncerTests) |
 | 음원 준비 | [prepare_demo_vocals.py](tools/prepare_demo_vocals.py) |
 
 로딩·혼합·재생은 UI 스레드 밖에서 실행합니다. 단위 테스트는 계산, 데이터 무결성,

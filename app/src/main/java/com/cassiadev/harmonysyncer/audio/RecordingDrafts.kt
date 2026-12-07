@@ -57,16 +57,16 @@ class RecordingDrafts(private val directory: File) {
 }
 
 /** One draft owned by its creator or by a recovery until [release]. */
-class RecordingDraft internal constructor(private val file: File, val displayName: String, val sampleRate: Int) {
+class RecordingDraft internal constructor(private val file: File, override val displayName: String, val sampleRate: Int) : TakeDraft {
     private var output: FileOutputStream? = null
     private var closed = false
 
     /** False once any append failed; the take then lives only in memory. */
-    var isIntact = true
+    override var isIntact = true
         private set
 
     /** Writes straight to the file (no buffer), so written chunks survive the process. */
-    fun append(samples: ShortArray, offset: Int, count: Int): Boolean {
+    override fun append(samples: ShortArray, offset: Int, count: Int): Boolean {
         if (!isIntact) return false
         if (closed) {
             isIntact = false
@@ -84,7 +84,7 @@ class RecordingDraft internal constructor(private val file: File, val displayNam
         }
     }
 
-    fun close() {
+    override fun close() {
         closed = true
         try {
             output?.close()
@@ -103,12 +103,12 @@ class RecordingDraft internal constructor(private val file: File, val displayNam
         return PcmClip(samples, sampleRate)
     }
 
-    fun delete() {
+    override fun delete() {
         close()
         file.delete()
     }
 
-    fun release() = RecordingDrafts.release(file)
+    override fun release() = RecordingDrafts.release(file)
 }
 
 /**

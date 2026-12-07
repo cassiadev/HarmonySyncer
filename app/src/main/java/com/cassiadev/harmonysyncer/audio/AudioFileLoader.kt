@@ -9,8 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-data class LoadedAudioFile(val name: String, val clip: PcmClip)
-
 /** Loads a user-selected document using its URI grant, without storage permissions. */
 class AudioFileLoader(private val resolver: ContentResolver) {
     suspend fun load(uri: Uri): LoadedAudioFile = withContext(Dispatchers.IO) {

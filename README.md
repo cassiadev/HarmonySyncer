@@ -2,7 +2,7 @@
 
 English | [한국어](README.ko.md)
 
-HarmonySyncer is an Android prototype for aligning and mixing vocal recordings.
+HarmonySyncer aligns and mixes vocal recordings on Android and iPhone.
 Choose two recordings through the system file picker, adjust their volumes and
 relative start positions, and listen to the resulting mix.
 
@@ -64,14 +64,14 @@ being saved cancels the mixing, but a file write that has started finishes.
 
 ### Requirements
 
-- Android Studio compatible with the project's Android Gradle Plugin 9.4.1.
+- Android Studio compatible with the project's Android Gradle Plugin 9.5.3.
 - JDK 21, matching the app's Java source and bytecode compatibility settings in
   [app/build.gradle.kts](app/build.gradle.kts) and the Gradle daemon version in
   [gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties).
 - Android SDK Platform 37 for building.
 - An Android device or emulator running API 29 or later to launch the app.
 
-The Gradle wrapper selects Gradle 9.8.1; a separate Gradle installation is unnecessary.
+The Gradle wrapper selects Gradle 9.9.3. A separate Gradle installation is unnecessary.
 The first build needs internet access to download build dependencies.
 
 ### Android Studio
@@ -97,6 +97,21 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 The JUnit report is written to `app/build/reports/tests/testDebugUnitTest/index.html`.
 Unit tests run on the development machine and do not require an Android device.
 
+### iPhone build
+
+Use macOS with Xcode and set `JAVA_HOME` to a Java Development Kit (JDK) 21 installation.
+From the repository root, build the app for iPhone without signing.
+
+```sh
+xcodebuild -project iosApp/HarmonySyncer.xcodeproj -scheme HarmonySyncer \
+  -configuration Debug -destination 'generic/platform=iOS' \
+  -derivedDataPath iosApp/build CODE_SIGNING_ALLOWED=NO build
+```
+
+The app is generated at `iosApp/build/Build/Products/Debug-iphoneos/HarmonySyncer.app`.
+Installation on a physical iPhone requires a development team and provisioning profile.
+On iPhone, completed recordings and mixes are available in **Files → On My iPhone → HarmonySyncer**.
+
 ## Bundled recordings
 
 The project includes real soprano and alto excerpts from Dagstuhl ChoirSet's recording
@@ -105,7 +120,6 @@ the same musical reference from the same performance.
 
 The PCM files are included in the project. Python and FFmpeg are only used by developers
 who want to regenerate those files; they are not required to build or run the Android app.
-The current app selects external WAV or M4A files and does not expose a bundled-demo button.
 See the [audio asset documentation](app/src/main/assets/vocals/README.md) for sources,
 attribution, reference points, format details, and regeneration instructions.
 
@@ -113,11 +127,11 @@ attribution, reference points, format details, and regeneration instructions.
 
 | Area | Files |
 | --- | --- |
-| Screen and lifecycle | [MainActivity](app/src/main/java/com/cassiadev/harmonysyncer/MainActivity.kt), [AudioPreviewScreen](app/src/main/java/com/cassiadev/harmonysyncer/ui/AudioPreviewScreen.kt) |
-| File loading and validation | [AudioFileLoader](app/src/main/java/com/cassiadev/harmonysyncer/audio/AudioFileLoader.kt), [WavPcmReader](app/src/main/java/com/cassiadev/harmonysyncer/audio/WavPcmReader.kt), [M4aPcmReader](app/src/main/java/com/cassiadev/harmonysyncer/audio/M4aPcmReader.kt) |
-| Mixing and preview state | [PcmPreview](app/src/main/java/com/cassiadev/harmonysyncer/audio/PcmPreview.kt), [PcmResampler](app/src/main/java/com/cassiadev/harmonysyncer/audio/PcmResampler.kt), [AudioPreviewController](app/src/main/java/com/cassiadev/harmonysyncer/audio/AudioPreviewController.kt) |
-| Playback | [PcmPreviewPlayer](app/src/main/java/com/cassiadev/harmonysyncer/audio/PcmPreviewPlayer.kt): releases resources after completion or cancellation |
-| Regression tests | [Audio tests](app/src/test/java/com/cassiadev/harmonysyncer/audio), [Device tests](app/src/androidTest/java/com/cassiadev/harmonysyncer) |
+| Screen and lifecycle | [Android entry point](app/src/main/java/com/cassiadev/harmonysyncer/MainActivity.kt), [iPhone entry point](shared/src/iosMain/kotlin/com/cassiadev/harmonysyncer/IosApp.kt), [shared screen](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/ui/AudioPreviewScreen.kt) |
+| File loading and validation | [Android loader](app/src/main/java/com/cassiadev/harmonysyncer/audio/AudioFileLoader.kt), [iPhone audio repository](shared/src/iosMain/kotlin/com/cassiadev/harmonysyncer/audio/IosAudioRepository.kt), [shared WAV parser](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/WavPcmParser.kt) |
+| Mixing and preview state | [PcmPreview](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/PcmPreview.kt), [PcmResampler](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/PcmResampler.kt), [AudioPreviewSession](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/AudioPreviewSession.kt) |
+| Playback | [Android player](app/src/main/java/com/cassiadev/harmonysyncer/audio/PcmPreviewPlayer.kt), [iPhone audio](shared/src/iosMain/kotlin/com/cassiadev/harmonysyncer/audio/IosAudio.kt): release resources after completion or cancellation |
+| Regression tests | [Shared tests](shared-tests/src/commonMain/kotlin/com/cassiadev/harmonysyncer/tests), [Android unit tests](app/src/test/java/com/cassiadev/harmonysyncer/audio), [Android device tests](app/src/androidTest/java/com/cassiadev/harmonysyncer), [iPhone tests](iosApp/HarmonySyncerTests) |
 | Asset preparation | [prepare_demo_vocals.py](tools/prepare_demo_vocals.py) |
 
 Loading, rendering, and playback run off the UI thread. Unit tests verify calculations,
