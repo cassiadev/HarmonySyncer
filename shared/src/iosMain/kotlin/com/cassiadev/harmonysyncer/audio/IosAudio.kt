@@ -4,6 +4,7 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.get
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -21,6 +23,7 @@ import platform.AVFAudio.AVAudioEngineConfigurationChangeNotification
 import platform.AVFAudio.AVAudioFormat
 import platform.AVFAudio.AVAudioPCMBuffer
 import platform.AVFAudio.AVAudioPlayerNode
+import platform.AVFAudio.AVAudioPlayerNodeCompletionDataConsumed
 import platform.AVFAudio.AVAudioPlayerNodeCompletionDataPlayedBack
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryOptionAllowBluetoothA2DP
@@ -54,8 +57,11 @@ import platform.darwin.NSObjectProtocol
 import platform.posix.usleep
 
 private const val NANOS_PER_SECOND = 1_000_000_000L
+private const val PLAYBACK_CHUNK_FRAMES = 32_768
+private const val PLAYBACK_CHUNKS_IN_FLIGHT = 3
 private const val CLICK_LOOKAHEAD_NANOS = 80_000_000L
 private const val CLICK_MINIMUM_LEAD_NANOS = 5_000_000L
+private const val CAPTURE_CLOCK_GAP_NANOS = 25_000_000L
 private const val CAPTURE_STALL_NANOS = 2_000_000_000L
 private const val PREVIEW_ERROR = "미리 듣기를 재생할 수 없습니다. 다시 시도해 주세요."
 private const val CLICK_ERROR = "이 기기에서 클릭음을 재생할 수 없습니다."
@@ -78,8 +84,8 @@ internal class IosAudio(private val loadStandaloneMetronome: () -> MetronomeSett
     )
 
     suspend fun play(clip: PcmClip) {
+        check(clip.samples.isNotEmpty()) { PREVIEW_ERROR }
         val format = monoFormat(clip.sampleRate)
-        val buffer = withContext(Dispatchers.Default) { makeBuffer(format, clip.samples) }
         var owned: Preview? = null
         try {
             val current = withContext(Dispatchers.Main.immediate) {
@@ -88,19 +94,51 @@ internal class IosAudio(private val loadStandaloneMetronome: () -> MetronomeSett
                 clicks?.let(::stopClicks)
                 activate(recording = false, PREVIEW_ERROR)
                 val output = Output(AVAudioEngine(), format)
-                val playing = Preview(output, CompletableDeferred())
+                val playing = Preview(output, CompletableDeferred(), Channel(Channel.UNLIMITED))
                 preview = playing
                 owned = playing
                 playing.observer = observeGraph(output.engine) {
                     if (preview === playing) stopPlayback()
                 }
                 output.start(PREVIEW_ERROR)
-                output.player.scheduleBuffer(buffer, completionCallbackType = AVAudioPlayerNodeCompletionDataPlayedBack) {
-                    // The callback may execute on the render thread. Stop the graph on the caller's queue.
-                    playing.finished.complete(Unit)
-                }
-                output.player.play()
                 playing
+            }
+            var offset = 0
+            var inFlight = 0
+            while (offset < clip.samples.size && !current.finished.isCompleted) {
+                if (inFlight >= PLAYBACK_CHUNKS_IN_FLIGHT) {
+                    if (current.bufferDone.receiveCatching().isFailure) break
+                    inFlight--
+                }
+                if (current.finished.isCompleted) break
+                val count = minOf(clip.samples.size - offset, PLAYBACK_CHUNK_FRAMES)
+                val buffer = withContext(Dispatchers.Default) {
+                    makeBuffer(format, clip.samples, offset, count, PREVIEW_ERROR)
+                }
+                val isLast = offset + count == clip.samples.size
+                val scheduled = withContext(Dispatchers.Main.immediate) {
+                    if (preview !== current || current.finished.isCompleted) return@withContext false
+                    val player = current.output.player
+                    if (!current.output.engine.isRunning() || (offset > 0 && !player.isPlaying())) {
+                        stopPlayback()
+                        return@withContext false
+                    }
+                    if (isLast) {
+                        player.scheduleBuffer(buffer, completionCallbackType = AVAudioPlayerNodeCompletionDataPlayedBack) {
+                            // The callback may execute on the render thread. Stop the graph on the caller's queue.
+                            current.finished.complete(Unit)
+                        }
+                    } else {
+                        player.scheduleBuffer(buffer, completionCallbackType = AVAudioPlayerNodeCompletionDataConsumed) {
+                            current.bufferDone.trySend(Unit)
+                        }
+                    }
+                    if (offset == 0) player.play()
+                    true
+                }
+                if (!scheduled) break
+                inFlight++
+                offset += count
             }
             current.finished.await()
         } finally {
@@ -117,6 +155,7 @@ internal class IosAudio(private val loadStandaloneMetronome: () -> MetronomeSett
         preview = null
         current.observer?.let(notifications::removeObserver)
         current.output.stop()
+        current.bufferDone.close()
         current.finished.complete(Unit)
         deactivateIfIdle()
     }
@@ -274,6 +313,10 @@ internal class IosAudio(private val loadStandaloneMetronome: () -> MetronomeSett
                 val stillPlaying = withContext(Dispatchers.Main.immediate) {
                     if (shouldStop()) return@withContext false
                     check(clicks === current && !current.finished.load()) { CLICK_ERROR }
+                    if (!recording && (current.needsRestart.exchange(false) || !current.output.engine.isRunning())) {
+                        current.output.player.stop()
+                        current.output.start(CLICK_ERROR)
+                    }
                     check(current.output.engine.isRunning()) { CLICK_ERROR }
                     if (current.pendingRestart.load() == null && (!recording || canRouteRecordedClicks()) &&
                         time - monotonicTimeNanos() >= CLICK_MINIMUM_LEAD_NANOS
@@ -318,7 +361,10 @@ internal class IosAudio(private val loadStandaloneMetronome: () -> MetronomeSett
         try {
             if (!recording) {
                 current.observer = observeGraph(output.engine) {
-                    if (clicks === current) stopClicks(current)
+                    if (clicks === current && !closed) {
+                        current.output.player.stop()
+                        current.needsRestart.store(true)
+                    }
                 }
                 output.start(CLICK_ERROR)
             }
@@ -419,7 +465,11 @@ internal class IosAudio(private val loadStandaloneMetronome: () -> MetronomeSett
         }
     }
 
-    private class Preview(val output: Output, val finished: CompletableDeferred<Unit>) {
+    private class Preview(
+        val output: Output,
+        val finished: CompletableDeferred<Unit>,
+        val bufferDone: Channel<Unit>,
+    ) {
         var observer: NSObjectProtocol? = null
     }
 
@@ -431,6 +481,7 @@ internal class IosAudio(private val loadStandaloneMetronome: () -> MetronomeSett
     private class Clicks(val output: Output, val recording: Boolean) {
         var observer: NSObjectProtocol? = null
         val finished = AtomicBoolean(false)
+        val needsRestart = AtomicBoolean(false)
         val pendingRestart = AtomicReference<MetronomeSettings?>(null)
     }
 }
@@ -441,7 +492,9 @@ private class CaptureRing(val sampleRate: Int) {
     private val samples = ShortArray(sampleRate)
     private val readFrame = AtomicInt(0)
     private val writeFrame = AtomicInt(0)
-    private var nextSampleTime: Long? = null // The tap is the only reader and writer of the native sample clock.
+    // The tap is the only reader and writer of the native sample and host clocks.
+    private var nextSampleTime: Long? = null
+    private var nextHostNanos: Long? = null
     private var lastRead = monotonicTimeNanos()
     val interrupted = AtomicBoolean(false)
     val measuredStamp = AtomicReference<CaptureStamp?>(null)
@@ -461,8 +514,18 @@ private class CaptureRing(val sampleRate: Int) {
             return
         }
         val sampleTime = if (time?.sampleTimeValid == true) time.sampleTime else null
-        val expected = nextSampleTime
-        if (sampleTime != null && expected != null && sampleTime != expected) {
+        val expectedSample = nextSampleTime
+        if (sampleTime != null && expectedSample != null && sampleTime != expectedSample) {
+            interrupted.store(true)
+            return
+        }
+        val hostNanos = if (time?.hostTimeValid == true) {
+            (AVAudioTime.secondsForHostTime(time.hostTime) * NANOS_PER_SECOND).toLong()
+        } else {
+            null
+        }
+        val expectedHost = nextHostNanos
+        if (hostNanos != null && expectedHost != null && abs(hostNanos - expectedHost) > CAPTURE_CLOCK_GAP_NANOS) {
             interrupted.store(true)
             return
         }
@@ -493,14 +556,15 @@ private class CaptureRing(val sampleRate: Int) {
             if (destination == samples.size) destination = 0
         }
         if (interrupted.load()) return
-        if (time?.hostTimeValid == true && measuredStamp.load() == null) {
-            val nanos = (AVAudioTime.secondsForHostTime(time.hostTime) * NANOS_PER_SECOND).toLong()
-            measuredStamp.store(CaptureStamp(sampleRate, FrameTime(first.toLong(), nanos), measured = true))
+        if (hostNanos != null && measuredStamp.load() == null) {
+            measuredStamp.store(CaptureStamp(sampleRate, FrameTime(first.toLong(), hostNanos), measured = true))
         } else if (fallbackStamp.load() == null) {
             fallbackStamp.store(CaptureStamp(sampleRate, FrameTime(first.toLong() + count, monotonicTimeNanos()), measured = false))
         }
-        // Advance the sample clock with the frames made available to the recording worker.
-        nextSampleTime = sampleTime?.plus(count)
+        val durationNanos = count.toLong() * NANOS_PER_SECOND / sampleRate
+        // Advance both clocks with the frames published to the worker; keep projecting past an untimed buffer.
+        nextSampleTime = sampleTime?.plus(count) ?: expectedSample?.plus(count)
+        nextHostNanos = hostNanos?.plus(durationNanos) ?: expectedHost?.plus(durationNanos)
         writeFrame.store(first + count)
     }
 
@@ -537,15 +601,21 @@ private fun monoFormat(sampleRate: Int): AVAudioFormat =
     AVAudioFormat(standardFormatWithSampleRate = sampleRate.toDouble(), channels = 1u)
 
 @OptIn(ExperimentalForeignApi::class)
-private suspend fun makeBuffer(format: AVAudioFormat, samples: ShortArray): AVAudioPCMBuffer {
-    val buffer = AVAudioPCMBuffer(format, frameCapacity = samples.size.toUInt())
-    val data = checkNotNull(buffer.floatChannelData?.get(0))
+private suspend fun makeBuffer(
+    format: AVAudioFormat,
+    samples: ShortArray,
+    offset: Int = 0,
+    count: Int = samples.size - offset,
+    errorMessage: String = PREVIEW_ERROR,
+): AVAudioPCMBuffer {
+    val buffer = AVAudioPCMBuffer(format, frameCapacity = count.toUInt())
+    val data = checkNotNull(buffer.floatChannelData?.get(0)) { errorMessage }
     val context = currentCoroutineContext()
-    for (frame in samples.indices) {
+    for (frame in 0 until count) {
         if (frame % 2_048 == 0) context.ensureActive()
-        data[frame] = samples[frame] / 32768f
+        data[frame] = samples[offset + frame] / 32768f
     }
-    buffer.frameLength = samples.size.toUInt()
+    buffer.frameLength = count.toUInt()
     return buffer
 }
 
@@ -555,7 +625,7 @@ private suspend fun makeClick(format: AVAudioFormat, rate: Int, accent: Boolean)
     val start = if (accent) 0 else clickFrameAt(1, bpm, rate)
     val samples = ShortArray(rate / 50)
     renderClickChunk(samples, start, 0, bpm, 4, rate, muted = false, ClickCursor())
-    return makeBuffer(format, samples)
+    return makeBuffer(format, samples, errorMessage = CLICK_ERROR)
 }
 
 private fun NSNotification.number(key: String?): ULong? = (userInfo?.get(key) as? NSNumber)?.unsignedLongLongValue

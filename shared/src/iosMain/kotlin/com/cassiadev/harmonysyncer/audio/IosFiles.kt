@@ -300,21 +300,40 @@ private object DraftClaims {
 
 private fun readAudio(url: NSURL, checkActive: () -> Unit): PcmClip {
     val path = requireNotNull(url.path) { "선택한 파일을 열 수 없습니다." }
-    val bytes = readFile(path, AUDIO_MAX_FILE_BYTES, checkActive)
-    return when {
-        bytes.size >= 4 && bytes.decodeToString(0, 4) == "RIFF" -> readWavPcm16(bytes, checkActive)
-        bytes.size >= 12 && bytes.decodeToString(4, 8) == "ftyp" -> {
-            validateMpeg4Boxes(bytes, checkActive)
-            readM4a(url, checkActive)
+    val wav = memScoped {
+        val descriptor = open(path, O_RDONLY)
+        require(descriptor >= 0) { "선택한 파일을 열 수 없습니다." }
+        try {
+            val metadata = alloc<stat>()
+            require(fstat(descriptor, metadata.ptr) == 0 && (metadata.st_mode.toInt() and S_IFMT) == S_IFREG) {
+                "파일을 읽을 수 없습니다. 파일을 다시 선택해 주세요."
+            }
+            val size = metadata.st_size
+            require(size in 0..AUDIO_MAX_FILE_BYTES.toLong()) { AUDIO_TOO_LARGE_MESSAGE }
+            val reader = BoundedFileReader(descriptor, checkActive)
+            val header = ByteArray(12)
+            val headerCount = reader.readUpTo(header, minOf(header.size, size.toInt()))
+            reader.rewindPrefix(header, headerCount)
+            when {
+                headerCount >= 4 && header.decodeToString(0, 4) == "RIFF" ->
+                    readWavPcm16(reader::readChunk, reader::readByte, checkActive)
+                headerCount == 12 && header.decodeToString(4, 8) == "ftyp" -> {
+                    validateMpeg4Boxes(reader, size.toInt(), checkActive)
+                    null
+                }
+                else -> throw IllegalArgumentException("WAV 또는 AAC 방식의 M4A 파일을 선택해 주세요.")
+            }
+        } finally {
+            closeFile(descriptor)
         }
-        else -> throw IllegalArgumentException("WAV 또는 AAC 방식의 M4A 파일을 선택해 주세요.")
     }
+    return wav ?: readM4a(url, checkActive)
 }
 
 private fun readM4a(url: NSURL, checkActive: () -> Unit): PcmClip = memScoped {
     val handle = alloc<ExtAudioFileRefVar>()
     handle.value = null
-    val cfUrl = requireNotNull(CFBridgingRetain(url))
+    val cfUrl = requireNotNull(CFBridgingRetain(url)) { "선택한 파일을 열 수 없습니다." }
     val opened = try {
         ExtAudioFileOpenURL(cfUrl.reinterpret(), handle.ptr)
     } finally {
@@ -332,18 +351,32 @@ private fun readM4a(url: NSURL, checkActive: () -> Unit): PcmClip = memScoped {
         require(format.mFormatID in AAC_FORMATS) {
             "AAC 방식의 M4A 파일을 선택해 주세요. 이 파일의 압축 방식은 지원하지 않습니다."
         }
-        val rate = format.mSampleRate.toInt()
-        require(rate in 1..PCM_MAX_SAMPLE_RATE) { "M4A 샘플레이트는 1 Hz 이상, 192 kHz 이하여야 합니다." }
+        val rawRate = format.mSampleRate
+        val rate = rawRate.toInt()
+        require(rawRate.isFinite() && rawRate == rate.toDouble() && rate in 1..PCM_MAX_SAMPLE_RATE) {
+            "M4A 샘플레이트는 1 Hz 이상, 192 kHz 이하여야 합니다."
+        }
         val channels = format.mChannelsPerFrame.toInt()
         require(channels in 1..2) { "모노 또는 스테레오 M4A 파일을 선택해 주세요." }
 
+        val limit = rate * AUDIO_MAX_DURATION_SECONDS
+        // FileLengthFrames can differ from decoded AAC frames (priming, edit lists, HE-AAC); use it only as a hint.
         val fileLength = alloc<LongVar>()
         size.value = sizeOf<LongVar>().toUInt()
-        require(ExtAudioFileGetProperty(file, kExtAudioFileProperty_FileLengthFrames, size.ptr, fileLength.ptr) == 0 &&
-            fileLength.value > 0) { "M4A 파일에 오디오 데이터가 없습니다." }
-        require(fileLength.value <= rate.toLong() * AUDIO_MAX_DURATION_SECONDS) { AUDIO_TOO_LONG_MESSAGE }
+        val initialCapacity = if (ExtAudioFileGetProperty(
+                file,
+                kExtAudioFileProperty_FileLengthFrames,
+                size.ptr,
+                fileLength.ptr,
+            ) == 0 && fileLength.value in 1L..limit.toLong()
+        ) {
+            fileLength.value.toInt()
+        } else {
+            minOf(limit, 16_384)
+        }
 
         val bytesPerFrame = channels * Short.SIZE_BYTES
+        format.mSampleRate = rate.toDouble()
         format.mFormatID = kAudioFormatLinearPCM
         format.mFormatFlags = kAudioFormatFlagIsSignedInteger or kAudioFormatFlagIsPacked
         format.mBytesPerPacket = bytesPerFrame.toUInt()
@@ -355,7 +388,7 @@ private fun readM4a(url: NSURL, checkActive: () -> Unit): PcmClip = memScoped {
             "이 기기의 M4A 오디오 변환 형식은 지원하지 않습니다."
         }
 
-        val samples = ShortArray(fileLength.value.toInt())
+        var samples = ShortArray(initialCapacity)
         val chunk = ShortArray(DECODE_CHUNK_FRAMES * channels)
         val bufferList = alloc<AudioBufferList>()
         bufferList.mNumberBuffers = 1u
@@ -365,14 +398,21 @@ private fun readM4a(url: NSURL, checkActive: () -> Unit): PcmClip = memScoped {
         var position = 0
         chunk.usePinned { pinned ->
             buffer.mData = pinned.addressOf(0)
-            while (position < samples.size) {
+            while (true) {
                 checkActive()
-                val requested = minOf(samples.size - position, DECODE_CHUNK_FRAMES)
+                // Request up to one frame past the limit so a file over 60 seconds is rejected instead of truncated.
+                val requested = minOf((limit - position).coerceAtLeast(0) + 1, DECODE_CHUNK_FRAMES)
                 frameCount.value = requested.toUInt()
                 buffer.mDataByteSize = (requested * bytesPerFrame).toUInt()
                 require(ExtAudioFileRead(file, frameCount.ptr, bufferList.ptr) == 0) { "M4A 오디오를 읽을 수 없습니다." }
                 val frames = frameCount.value.toInt()
-                require(frames in 1..requested) { "M4A 오디오 데이터가 잘렸습니다." }
+                if (frames == 0) break
+                require(frames in 1..requested) { "M4A 오디오를 읽을 수 없습니다." }
+                require(frames <= limit - position) { AUDIO_TOO_LONG_MESSAGE }
+                if (position + frames > samples.size) {
+                    val grown = minOf(limit.toLong(), maxOf((position + frames).toLong(), samples.size.toLong() * 2)).toInt()
+                    samples = samples.copyOf(grown)
+                }
                 if (channels == 1) {
                     chunk.copyInto(samples, destinationOffset = position, endIndex = frames)
                 } else {
@@ -383,35 +423,117 @@ private fun readM4a(url: NSURL, checkActive: () -> Unit): PcmClip = memScoped {
                 position += frames
             }
         }
-        PcmClip(samples, rate)
+        require(position > 0) { "M4A 파일에 오디오 데이터가 없습니다." }
+        PcmClip(if (position == samples.size) samples else samples.copyOf(position), rate)
     } finally {
         ExtAudioFileDispose(file)
     }
 }
 
-private fun validateMpeg4Boxes(bytes: ByteArray, checkActive: () -> Unit) {
-    fun lengthAt(start: Int, width: Int): ULong {
+private fun validateMpeg4Boxes(reader: BoundedFileReader, totalBytes: Int, checkActive: () -> Unit) {
+    val header = ByteArray(8)
+    val scratch = ByteArray(FILE_CHUNK_BYTES)
+    fun readUnsigned(width: Int): ULong {
         var value = 0uL
-        repeat(width) { index -> value = (value shl 8) or bytes[start + index].toUByte().toULong() }
+        repeat(width) { index -> value = (value shl 8) or header[index].toUByte().toULong() }
         return value
     }
     var position = 0
-    while (position < bytes.size) {
+    while (position < totalBytes) {
         checkActive()
-        val remaining = bytes.size - position
+        val remaining = totalBytes - position
         require(remaining >= 8) { "M4A 파일의 뒷부분이 잘렸습니다." }
-        val size32 = lengthAt(position, 4)
+        reader.readExact(header, 8)
+        val size32 = readUnsigned(4)
         val headerSize = if (size32 == 1uL) 16 else 8
         require(remaining >= headerSize) { "M4A 파일의 뒷부분이 잘렸습니다." }
         val size = when (size32) {
             0uL -> remaining.toULong()
-            1uL -> lengthAt(position + 8, 8)
+            1uL -> {
+                reader.readExact(header, 8)
+                readUnsigned(8)
+            }
             else -> size32
         }
         require(size >= headerSize.toULong() && size <= remaining.toULong()) {
             "M4A 파일이 잘렸거나 파일 크기 정보가 올바르지 않습니다."
         }
+        reader.discardExact(size.toInt() - headerSize, scratch)
         position += size.toInt()
+    }
+    require(reader.readByte() == -1) { "파일을 읽는 중에 길이가 바뀌었습니다. 파일을 다시 선택해 주세요." }
+}
+
+private class BoundedFileReader(
+    private val descriptor: Int,
+    private val checkActive: () -> Unit,
+) {
+    private var prefix = ByteArray(0)
+    private var prefixOffset = 0
+    private var prefixCount = 0
+    private val singleByte = ByteArray(1)
+
+    fun rewindPrefix(bytes: ByteArray, count: Int) {
+        prefix = bytes
+        prefixOffset = 0
+        prefixCount = count
+    }
+
+    fun readChunk(target: ByteArray, start: Int, count: Int): Int {
+        if (count <= 0) return 0
+        require(start >= 0 && count <= target.size - start) { "파일을 읽을 수 없습니다. 파일을 다시 선택해 주세요." }
+        if (prefixOffset < prefixCount) {
+            val copy = minOf(count, prefixCount - prefixOffset)
+            prefix.copyInto(target, start, prefixOffset, prefixOffset + copy)
+            prefixOffset += copy
+            return copy
+        }
+        return target.usePinned { pinned ->
+            var result: Int
+            while (true) {
+                checkActive()
+                val bytesRead = read(descriptor, pinned.addressOf(start), minOf(count, FILE_CHUNK_BYTES).toULong())
+                if (bytesRead < 0L && errno == EINTR) continue
+                require(bytesRead >= 0L) { "파일을 읽을 수 없습니다. 파일을 다시 선택해 주세요." }
+                result = if (bytesRead == 0L) -1 else bytesRead.toInt()
+                break
+            }
+            result
+        }
+    }
+
+    fun readByte(): Int {
+        if (prefixOffset < prefixCount) return prefix[prefixOffset++].toInt() and 0xff
+        val bytesRead = readChunk(singleByte, 0, 1)
+        return if (bytesRead < 0) -1 else singleByte[0].toInt() and 0xff
+    }
+
+    fun readUpTo(target: ByteArray, count: Int): Int {
+        var offset = 0
+        while (offset < count) {
+            val bytesRead = readChunk(target, offset, count - offset)
+            if (bytesRead < 0) break
+            offset += bytesRead
+        }
+        return offset
+    }
+
+    fun readExact(target: ByteArray, count: Int) {
+        var offset = 0
+        while (offset < count) {
+            val bytesRead = readChunk(target, offset, count - offset)
+            require(bytesRead > 0) { "파일을 읽는 중에 길이가 바뀌었습니다. 파일을 다시 선택해 주세요." }
+            offset += bytesRead
+        }
+    }
+
+    fun discardExact(count: Int, scratch: ByteArray) {
+        var remaining = count
+        while (remaining > 0) {
+            val bytesRead = readChunk(scratch, 0, minOf(remaining, scratch.size))
+            require(bytesRead > 0) { "파일을 읽는 중에 길이가 바뀌었습니다. 파일을 다시 선택해 주세요." }
+            remaining -= bytesRead
+        }
     }
 }
 
