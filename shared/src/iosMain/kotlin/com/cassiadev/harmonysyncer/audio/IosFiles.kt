@@ -2,6 +2,8 @@
 
 package com.cassiadev.harmonysyncer.audio
 
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.native.HiddenFromObjC
 import kotlinx.cinterop.LongVar
 import kotlinx.cinterop.UIntVar
 import kotlinx.cinterop.addressOf
@@ -86,7 +88,12 @@ private val AAC_FORMATS = setOf(
 )
 
 /** Call on the controller's I/O dispatcher. User audio is read and saved locally. */
-internal class IosFiles {
+@OptIn(ExperimentalObjCRefinement::class)
+@HiddenFromObjC
+class IosFiles(
+    private val documentsDirectory: String? = null,
+    private val draftsDirectory: String? = null,
+) {
     private val files = NSFileManager.defaultManager
 
     suspend fun load(url: NSURL): LoadedAudioFile {
@@ -119,7 +126,7 @@ internal class IosFiles {
     fun openDraft(baseName: String, sampleRate: Int): TakeDraft? {
         require(sampleRate in 1..PCM_MAX_SAMPLE_RATE)
         val directory = draftDirectory(create = true) ?: return null
-        val documents = directoryPath(NSDocumentDirectory, create = false)
+        val documents = documentsPath(create = false)
         for (attempt in 1..MAX_NAME_SUFFIX) {
             val stem = if (attempt == 1) baseName else "$baseName-$attempt"
             val displayName = "$stem.wav"
@@ -185,15 +192,29 @@ internal class IosFiles {
     private fun directoryPath(directory: ULong, create: Boolean): String? =
         files.URLForDirectory(directory, NSUserDomainMask, appropriateForURL = null, create = create, error = null)?.path
 
+    private fun documentsPath(create: Boolean): String? {
+        val override = documentsDirectory ?: return directoryPath(NSDocumentDirectory, create)
+        if (create && !files.fileExistsAtPath(override)) {
+            if (!files.createDirectoryAtPath(override, withIntermediateDirectories = true, attributes = null, error = null)) {
+                return null
+            }
+        }
+        return override
+    }
+
     private fun draftDirectory(create: Boolean): String? {
-        val support = directoryPath(NSApplicationSupportDirectory, create) ?: return null
-        val path = "$support/recording-drafts"
+        val path = draftsDirectory ?: run {
+            val support = directoryPath(NSApplicationSupportDirectory, create) ?: return null
+            "$support/recording-drafts"
+        }
         if (create && !files.fileExistsAtPath(path)) {
             if (!files.createDirectoryAtPath(path, withIntermediateDirectories = true, attributes = null, error = null)) {
                 return null
             }
-            NSURL.fileURLWithPath(path, isDirectory = true)
-                .setResourceValue(true, NSURLIsExcludedFromBackupKey, error = null)
+            if (draftsDirectory == null) {
+                NSURL.fileURLWithPath(path, isDirectory = true)
+                    .setResourceValue(true, NSURLIsExcludedFromBackupKey, error = null)
+            }
         }
         return path
     }
@@ -205,7 +226,7 @@ internal class IosFiles {
         checkActive: () -> Unit,
     ) {
         check('/' !in displayName && displayName.endsWith(".wav")) { "저장할 파일 이름이 올바르지 않습니다." }
-        val documents = checkNotNull(directoryPath(NSDocumentDirectory, create = true)) {
+        val documents = checkNotNull(documentsPath(create = true)) {
             "오디오를 저장할 폴더를 열 수 없습니다."
         }
         val template = "${NSTemporaryDirectory().trimEnd('/')}/harmony-export-XXXXXX".encodeToByteArray() + 0.toByte()

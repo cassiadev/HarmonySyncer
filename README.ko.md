@@ -130,7 +130,7 @@ PCM 파일은 프로젝트에 포함돼 있습니다. Python과 FFmpeg는 개발
 | 파일 읽기와 검증 | [Android 파일 읽기](app/src/main/java/com/cassiadev/harmonysyncer/audio/AudioFileLoader.kt), [iPhone 파일 처리](shared/src/iosMain/kotlin/com/cassiadev/harmonysyncer/audio/IosFiles.kt), [공통 WAV 해석](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/WavPcmParser.kt) |
 | 혼합과 미리 듣기 상태 | [PcmPreview](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/PcmPreview.kt), [PcmResampler](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/PcmResampler.kt), [AudioPreviewSession](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/AudioPreviewSession.kt) |
 | 재생 | [Android 재생](app/src/main/java/com/cassiadev/harmonysyncer/audio/PcmPreviewPlayer.kt), [iPhone 오디오](shared/src/iosMain/kotlin/com/cassiadev/harmonysyncer/audio/IosAudio.kt): 완료·취소 시 재생 자원 해제 |
-| 회귀 테스트 | [음성 테스트](app/src/test/java/com/cassiadev/harmonysyncer/audio), [실단말 테스트](app/src/androidTest/java/com/cassiadev/harmonysyncer) |
+| 회귀 테스트 | [공통 테스트](shared-tests/src/commonMain/kotlin/com/cassiadev/harmonysyncer/tests), [Android 단위 테스트](app/src/test/java/com/cassiadev/harmonysyncer/audio), [Android 실단말 테스트](app/src/androidTest/java/com/cassiadev/harmonysyncer), [iPhone 테스트](iosApp/HarmonySyncerTests) |
 | 음원 준비 | [prepare_demo_vocals.py](tools/prepare_demo_vocals.py) |
 
 로딩·혼합·재생은 UI 스레드 밖에서 실행합니다. 단위 테스트는 계산, 데이터 무결성,

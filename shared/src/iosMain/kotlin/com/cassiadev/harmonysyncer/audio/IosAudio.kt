@@ -4,8 +4,10 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.native.HiddenFromObjC
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.get
 import kotlinx.cinterop.set
@@ -487,8 +489,9 @@ internal class IosAudio(private val loadStandaloneMetronome: () -> MetronomeSett
 }
 
 /** One producer (the tap) and one consumer (the recording worker). Full rings end the take instead of dropping time. */
-@OptIn(ExperimentalForeignApi::class, ExperimentalAtomicApi::class)
-private class CaptureRing(val sampleRate: Int) {
+@OptIn(ExperimentalForeignApi::class, ExperimentalAtomicApi::class, ExperimentalObjCRefinement::class)
+@HiddenFromObjC
+class CaptureRing(val sampleRate: Int) {
     private val samples = ShortArray(sampleRate)
     private val readFrame = AtomicInt(0)
     private val writeFrame = AtomicInt(0)

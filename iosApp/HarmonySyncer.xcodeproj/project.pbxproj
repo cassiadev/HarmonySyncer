@@ -11,7 +11,21 @@
 		DA0100000000000000000012 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DA0100000000000000000022 /* Assets.xcassets */; };
 		DA0100000000000000000013 /* vocals in Resources */ = {isa = PBXBuildFile; fileRef = DA0100000000000000000025 /* vocals */; };
 		DA0100000000000000000014 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = DA0100000000000000000026 /* PrivacyInfo.xcprivacy */; };
+		DA0200000000000000000011 /* TestHostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0200000000000000000021 /* TestHostApp.swift */; };
+		DA0200000000000000000012 /* vocals in Resources */ = {isa = PBXBuildFile; fileRef = DA0100000000000000000025 /* vocals */; };
+		DA0200000000000000000013 /* audio in Resources */ = {isa = PBXBuildFile; fileRef = DA0200000000000000000025 /* audio */; };
+		DA0300000000000000000011 /* HarmonySyncerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0300000000000000000021 /* HarmonySyncerTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DA0300000000000000000090 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DA0100000000000000000000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DA0200000000000000000050;
+			remoteInfo = HarmonySyncerTestHost;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		DA0100000000000000000020 /* HarmonySyncer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HarmonySyncer.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -21,10 +35,32 @@
 		DA0100000000000000000024 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		DA0100000000000000000025 /* vocals */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vocals; path = ../app/src/main/assets/vocals; sourceTree = SOURCE_ROOT; };
 		DA0100000000000000000026 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		DA0200000000000000000020 /* HarmonySyncerTestHost.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HarmonySyncerTestHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DA0200000000000000000021 /* TestHostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestHostApp.swift; sourceTree = "<group>"; };
+		DA0200000000000000000023 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		DA0200000000000000000024 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		DA0200000000000000000025 /* audio */ = {isa = PBXFileReference; lastKnownFileType = folder; name = audio; path = ../app/src/androidTest/assets/audio; sourceTree = SOURCE_ROOT; };
+		DA0300000000000000000020 /* HarmonySyncerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HarmonySyncerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DA0300000000000000000021 /* HarmonySyncerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HarmonySyncerTests.swift; sourceTree = "<group>"; };
+		DA0300000000000000000024 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		DA0100000000000000000030 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA0200000000000000000030 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA0300000000000000000030 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -38,7 +74,10 @@
 			isa = PBXGroup;
 			children = (
 				DA0100000000000000000041 /* HarmonySyncer */,
+				DA0200000000000000000041 /* HarmonySyncerTestHost */,
+				DA0300000000000000000041 /* HarmonySyncerTests */,
 				DA0100000000000000000025 /* vocals */,
+				DA0200000000000000000025 /* audio */,
 				DA0100000000000000000042 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -55,10 +94,31 @@
 			path = HarmonySyncer;
 			sourceTree = "<group>";
 		};
+		DA0200000000000000000041 /* HarmonySyncerTestHost */ = {
+			isa = PBXGroup;
+			children = (
+				DA0200000000000000000021 /* TestHostApp.swift */,
+				DA0200000000000000000023 /* Info.plist */,
+				DA0200000000000000000024 /* Config.xcconfig */,
+			);
+			path = HarmonySyncerTestHost;
+			sourceTree = "<group>";
+		};
+		DA0300000000000000000041 /* HarmonySyncerTests */ = {
+			isa = PBXGroup;
+			children = (
+				DA0300000000000000000021 /* HarmonySyncerTests.swift */,
+				DA0300000000000000000024 /* Config.xcconfig */,
+			);
+			path = HarmonySyncerTests;
+			sourceTree = "<group>";
+		};
 		DA0100000000000000000042 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				DA0100000000000000000020 /* HarmonySyncer.app */,
+				DA0200000000000000000020 /* HarmonySyncerTestHost.app */,
+				DA0300000000000000000020 /* HarmonySyncerTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -84,6 +144,42 @@
 			productReference = DA0100000000000000000020 /* HarmonySyncer.app */;
 			productType = "com.apple.product-type.application";
 		};
+		DA0200000000000000000050 /* HarmonySyncerTestHost */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA02000000000000000000B1 /* Build configuration list for PBXNativeTarget "HarmonySyncerTestHost" */;
+			buildPhases = (
+				DA0200000000000000000070 /* Compile Shared Tests Kotlin Framework */,
+				DA0200000000000000000080 /* Sources */,
+				DA0200000000000000000030 /* Frameworks */,
+				DA0200000000000000000060 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HarmonySyncerTestHost;
+			productName = HarmonySyncerTestHost;
+			productReference = DA0200000000000000000020 /* HarmonySyncerTestHost.app */;
+			productType = "com.apple.product-type.application";
+		};
+		DA0300000000000000000050 /* HarmonySyncerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA03000000000000000000B1 /* Build configuration list for PBXNativeTarget "HarmonySyncerTests" */;
+			buildPhases = (
+				DA0300000000000000000080 /* Sources */,
+				DA0300000000000000000030 /* Frameworks */,
+				DA0300000000000000000060 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DA0300000000000000000091 /* PBXTargetDependency */,
+			);
+			name = HarmonySyncerTests;
+			productName = HarmonySyncerTests;
+			productReference = DA0300000000000000000020 /* HarmonySyncerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -93,6 +189,11 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastSwiftUpdateCheck = 2650;
 				LastUpgradeCheck = 2650;
+				TargetAttributes = {
+					DA0300000000000000000050 = {
+						TestTargetID = DA0200000000000000000050;
+					};
+				};
 			};
 			buildConfigurationList = DA01000000000000000000B0 /* Build configuration list for PBXProject "HarmonySyncer" */;
 			compatibilityVersion = "Xcode 14.0";
@@ -109,6 +210,8 @@
 			projectRoot = "";
 			targets = (
 				DA0100000000000000000050 /* HarmonySyncer */,
+				DA0200000000000000000050 /* HarmonySyncerTestHost */,
+				DA0300000000000000000050 /* HarmonySyncerTests */,
 			);
 		};
 /* End PBXProject section */
@@ -121,6 +224,22 @@
 				DA0100000000000000000012 /* Assets.xcassets in Resources */,
 				DA0100000000000000000013 /* vocals in Resources */,
 				DA0100000000000000000014 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA0200000000000000000060 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA0200000000000000000012 /* vocals in Resources */,
+				DA0200000000000000000013 /* audio in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA0300000000000000000060 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -142,6 +261,21 @@
 			shellPath = /bin/sh;
 			shellScript = "set -eu\nif [ \"${OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED:-}\" = YES ]; then\n    exit 0\nfi\ncd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
 		};
+		DA0200000000000000000070 /* Compile Shared Tests Kotlin Framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Compile Shared Tests Kotlin Framework";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nif [ \"${OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED:-}\" = YES ]; then\n    exit 0\nfi\ncd \"$SRCROOT/..\"\n./gradlew :shared-tests:embedAndSignAppleFrameworkForXcode\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -153,7 +287,31 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DA0200000000000000000080 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA0200000000000000000011 /* TestHostApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA0300000000000000000080 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA0300000000000000000011 /* HarmonySyncerTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DA0300000000000000000091 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DA0200000000000000000050 /* HarmonySyncerTestHost */;
+			targetProxy = DA0300000000000000000090 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		DA01000000000000000000A0 /* Debug */ = {
@@ -186,6 +344,34 @@
 			};
 			name = Release;
 		};
+		DA02000000000000000000A2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DA0200000000000000000024 /* Config.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		DA02000000000000000000A3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DA0200000000000000000024 /* Config.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		DA03000000000000000000A2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DA0300000000000000000024 /* Config.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		DA03000000000000000000A3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DA0300000000000000000024 /* Config.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -206,6 +392,24 @@
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
+		};
+		DA02000000000000000000B1 /* Build configuration list for PBXNativeTarget "HarmonySyncerTestHost" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DA02000000000000000000A2 /* Debug */,
+				DA02000000000000000000A3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DA03000000000000000000B1 /* Build configuration list for PBXNativeTarget "HarmonySyncerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DA03000000000000000000A2 /* Debug */,
+				DA03000000000000000000A3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 	};

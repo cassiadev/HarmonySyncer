@@ -1,5 +1,8 @@
 package com.cassiadev.harmonysyncer.audio
 
+import com.cassiadev.harmonysyncer.tests.RecordingStorageContract
+import com.cassiadev.harmonysyncer.tests.RecordingStorageSandbox
+import com.cassiadev.harmonysyncer.tests.RecordingStorageTestAdapter
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -7,7 +10,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -16,79 +18,52 @@ import org.junit.rules.TemporaryFolder
 class RecordingDraftsTest {
     @get:Rule val folder = TemporaryFolder()
 
-    @Test
-    fun `appended samples load back`() {
-        val drafts = RecordingDrafts(folder.root)
-        val draft = checkNotNull(drafts.create("HarmonySyncer-A-20261026-153012", 48_000))
+    private val shared = RecordingStorageContract(
+        object : RecordingStorageTestAdapter {
+            override suspend fun withSandbox(block: suspend (RecordingStorageSandbox) -> Unit) {
+                val root = folder.newFolder()
+                val draftsDir = File(root, "drafts").apply { mkdirs() }
+                val publishedDir = File(root, "published").apply { mkdirs() }
+                val drafts = RecordingDrafts(draftsDir)
+                block(
+                    object : RecordingStorageSandbox {
+                        override fun openDraft(baseName: String, sampleRate: Int): TakeDraft? =
+                            drafts.create(baseName, sampleRate)
 
-        assertTrue(File(folder.root, "HarmonySyncer-A-20261026-153012@48000.pcm").isFile)
-        assertEquals("HarmonySyncer-A-20261026-153012.wav", draft.displayName)
-        assertTrue(draft.append(shortArrayOf(9, 1, -2, 3), 1, 3))
-        draft.close()
-        val clip = checkNotNull(draft.loadClip())
-        assertArrayEquals(shortArrayOf(1, -2, 3), clip.samples)
-        assertEquals(48_000, clip.sampleRate)
-    }
+                        override suspend fun savePublished(displayName: String, wav: ByteArray) {
+                            File(publishedDir, displayName).writeBytes(wav)
+                        }
 
-    @Test
-    fun `does not overwrite an existing draft`() {
-        val drafts = RecordingDrafts(folder.root)
-        val first = checkNotNull(drafts.create("take", 48_000))
-        first.append(shortArrayOf(5), 0, 1)
-        first.close()
+                        override suspend fun recover(): Int = saveLeftoverDrafts(drafts) { name, wav ->
+                            File(publishedDir, name).writeBytes(wav)
+                        }
 
-        val second = checkNotNull(drafts.create("take", 48_000))
+                        override fun listPublishedNames(): Set<String> =
+                            publishedDir.list().orEmpty().toSet()
 
-        assertEquals("take-2.wav", second.displayName)
-        assertArrayEquals(shortArrayOf(5), checkNotNull(first.loadClip()).samples)
-    }
+                        override suspend fun loadPublishedClip(displayName: String): PcmClip =
+                            File(publishedDir, displayName).inputStream().use { readWavPcm16(it) }
 
-    @Test
-    fun `claimed drafts are skipped until released`() {
-        val drafts = RecordingDrafts(folder.root)
-        val draft = checkNotNull(drafts.create("take", 8_000))
+                        override fun writeRawDraftFile(fileName: String, bytes: ByteArray) {
+                            File(draftsDir, fileName).writeBytes(bytes)
+                        }
 
-        assertTrue(drafts.claimLeftovers().isEmpty())
-        draft.release()
-        assertEquals(listOf("take.wav"), drafts.claimLeftovers().map { it.displayName })
-    }
+                        override fun draftFileExists(fileName: String): Boolean =
+                            File(draftsDir, fileName).isFile
+                    },
+                )
+            }
+        },
+    )
 
-    @Test
-    fun `ignores names it cannot parse`() {
-        val names = listOf("junk.pcm", "x@abc.pcm", "x@0.pcm", "x@999999.pcm")
-        for (name in names) File(folder.root, name).writeBytes(byteArrayOf(1, 0))
-
-        assertTrue(RecordingDrafts(folder.root).claimLeftovers().isEmpty())
-        for (name in names) assertTrue(name, File(folder.root, name).isFile)
-    }
-
-    @Test
-    fun `drops a trailing odd byte`() {
-        File(folder.root, "x@8000.pcm").writeBytes(byteArrayOf(1, 0, 2))
-
-        val draft = RecordingDrafts(folder.root).claimLeftovers().single()
-
-        assertArrayEquals(shortArrayOf(1), checkNotNull(draft.loadClip()).samples)
-        assertEquals(8_000, draft.sampleRate)
-    }
-
-    @Test
-    fun `an empty draft loads no clip`() {
-        File(folder.root, "x@8000.pcm").writeBytes(byteArrayOf(7))
-
-        assertNull(RecordingDrafts(folder.root).claimLeftovers().single().loadClip())
-    }
-
-    @Test
-    fun `append after close fails and marks the draft broken`() {
-        val draft = checkNotNull(RecordingDrafts(folder.root).create("take", 8_000))
-        assertTrue(draft.isIntact)
-
-        draft.close()
-
-        assertFalse(draft.append(shortArrayOf(1), 0, 1))
-        assertFalse(draft.isIntact)
-    }
+    @Test fun `appended samples load back`() = shared.appendedSamplesRecoverIntoPublishedWavAndDeleteDraft()
+    @Test fun `does not overwrite an existing draft`() = shared.doesNotOverwriteAnExistingDraft()
+    @Test fun `claimed drafts are skipped until released`() = shared.claimedDraftsAreSkippedUntilReleased()
+    @Test fun `ignores names it cannot parse`() = shared.ignoresUnparseableDraftNamesAndLeavesThemOnDisk()
+    @Test fun `drops a trailing odd byte`() = shared.dropsTrailingOddByteOnRecovery()
+    @Test fun `an empty draft loads no clip`() = shared.emptyOrSingleByteDraftPublishesNothingAndIsRemoved()
+    @Test fun `append after close fails and marks the draft broken`() = shared.appendAfterCloseFailsAndMarksDraftBroken()
+    @Test fun `saved wav round trips through loader`() = shared.savedWavRoundTripsThroughLoader()
 
     @Test
     fun `recovery saves, deletes saved drafts and keeps failed ones`() = runTest {

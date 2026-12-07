@@ -26,6 +26,8 @@ import com.cassiadev.harmonysyncer.resources.Res
 import com.cassiadev.harmonysyncer.resources.click_hint_ios
 import com.cassiadev.harmonysyncer.ui.AudioPreviewScreen
 import com.cassiadev.harmonysyncer.ui.theme.HarmonySyncerTheme
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.native.HiddenFromObjC
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -185,8 +187,11 @@ private class AudioDocumentPicker : NSObject(), UIDocumentPickerDelegateProtocol
     }
 }
 
-private class IosMetronomeSettings {
-    private val defaults = NSUserDefaults.standardUserDefaults
+@OptIn(ExperimentalObjCRefinement::class)
+@HiddenFromObjC
+class IosMetronomeSettings(
+    private val defaults: NSUserDefaults = NSUserDefaults.standardUserDefaults,
+) {
 
     fun load(): MetronomeSettings {
         val settings = MetronomeSettings()

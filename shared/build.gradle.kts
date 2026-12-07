@@ -33,4 +33,5 @@ kotlin {
 
 compose.resources {
     packageOfResClass = "com.cassiadev.harmonysyncer.resources"
+    publicResClass = true
 }

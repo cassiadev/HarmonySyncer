@@ -131,7 +131,7 @@ attribution, reference points, format details, and regeneration instructions.
 | File loading and validation | [Android loader](app/src/main/java/com/cassiadev/harmonysyncer/audio/AudioFileLoader.kt), [iPhone files](shared/src/iosMain/kotlin/com/cassiadev/harmonysyncer/audio/IosFiles.kt), [shared WAV parser](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/WavPcmParser.kt) |
 | Mixing and preview state | [PcmPreview](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/PcmPreview.kt), [PcmResampler](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/PcmResampler.kt), [AudioPreviewSession](shared/src/commonMain/kotlin/com/cassiadev/harmonysyncer/audio/AudioPreviewSession.kt) |
 | Playback | [Android player](app/src/main/java/com/cassiadev/harmonysyncer/audio/PcmPreviewPlayer.kt), [iPhone audio](shared/src/iosMain/kotlin/com/cassiadev/harmonysyncer/audio/IosAudio.kt): release resources after completion or cancellation |
-| Regression tests | [Audio tests](app/src/test/java/com/cassiadev/harmonysyncer/audio), [Device tests](app/src/androidTest/java/com/cassiadev/harmonysyncer) |
+| Regression tests | [Shared tests](shared-tests/src/commonMain/kotlin/com/cassiadev/harmonysyncer/tests), [Android unit tests](app/src/test/java/com/cassiadev/harmonysyncer/audio), [Android device tests](app/src/androidTest/java/com/cassiadev/harmonysyncer), [iPhone tests](iosApp/HarmonySyncerTests) |
 | Asset preparation | [prepare_demo_vocals.py](tools/prepare_demo_vocals.py) |
 
 Loading, rendering, and playback run off the UI thread. Unit tests verify calculations,
