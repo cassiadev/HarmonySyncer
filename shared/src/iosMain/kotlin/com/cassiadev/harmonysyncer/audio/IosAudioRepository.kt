@@ -90,7 +90,7 @@ private val AAC_FORMATS = setOf(
 /** Call on the controller's I/O dispatcher. User audio is read and saved locally. */
 @OptIn(ExperimentalObjCRefinement::class)
 @HiddenFromObjC
-class IosFiles(
+class IosAudioRepository(
     private val documentsDirectory: String? = null,
     private val draftsDirectory: String? = null,
 ) {

@@ -4,7 +4,7 @@ package com.cassiadev.harmonysyncer.tests
 
 import com.cassiadev.harmonysyncer.IosMetronomeSettings
 import com.cassiadev.harmonysyncer.audio.CaptureRing
-import com.cassiadev.harmonysyncer.audio.IosFiles
+import com.cassiadev.harmonysyncer.audio.IosAudioRepository
 import com.cassiadev.harmonysyncer.audio.LoadedAudioFile
 import com.cassiadev.harmonysyncer.audio.MetronomeSettings
 import com.cassiadev.harmonysyncer.audio.PcmClip
@@ -67,7 +67,7 @@ internal object IosPlatformSuites {
                 val dir = createTempDir("m4a-import")
                 val fileName = "import-${NSUUID().UUIDString}$suffix"
                 val filePath = "$dir/$fileName"
-                val files = IosFiles()
+                val repository = IosAudioRepository()
                 try {
                     check(fileManager.copyItemAtPath(bundledPath, toPath = filePath, error = null)) {
                         "Failed to copy fixture $bundledPath to $filePath"
@@ -76,7 +76,7 @@ internal object IosPlatformSuites {
                     block(
                         object : FixtureFile {
                             override val displayName: String = fileName
-                            override suspend fun load(): LoadedAudioFile = files.load(url)
+                            override suspend fun load(): LoadedAudioFile = repository.load(url)
                             override fun readBytes(): ByteArray = readAllBytes(filePath)
                             override fun writeBytes(bytes: ByteArray) = writeAllBytes(filePath, bytes)
                             override fun setFileLength(length: Long) {
@@ -120,29 +120,29 @@ internal object IosPlatformSuites {
     ).tests
 
     val bundledSampleTests: List<NamedTest> = BundledSampleContract {
-        IosFiles().loadSamplePair()
+        IosAudioRepository().loadSamplePair()
     }.tests
 
     val recordingStorageTests: List<NamedTest> = RecordingStorageContract(
         object : RecordingStorageTestAdapter {
             override suspend fun withSandbox(block: suspend (RecordingStorageSandbox) -> Unit) {
-                withIosFilesSandbox { files, documentsDir, draftsDir ->
+                withIosAudioRepositorySandbox { repository, documentsDir, draftsDir ->
                     block(
                         object : RecordingStorageSandbox {
                             override fun openDraft(baseName: String, sampleRate: Int): TakeDraft? =
-                                files.openDraft(baseName, sampleRate)
+                                repository.openDraft(baseName, sampleRate)
 
                             override suspend fun savePublished(displayName: String, wav: ByteArray) =
-                                files.save(displayName, wav)
+                                repository.save(displayName, wav)
 
-                            override suspend fun recover(): Int = files.recover()
+                            override suspend fun recover(): Int = repository.recover()
 
                             override fun listPublishedNames(): Set<String> =
                                 fileManager.contentsOfDirectoryAtPath(documentsDir, error = null)
                                     .orEmpty().filterIsInstance<String>().toSet()
 
                             override suspend fun loadPublishedClip(displayName: String): PcmClip =
-                                files.load(NSURL.fileURLWithPath("$documentsDir/$displayName")).clip
+                                repository.load(NSURL.fileURLWithPath("$documentsDir/$displayName")).clip
 
                             override fun writeRawDraftFile(fileName: String, bytes: ByteArray) =
                                 writeAllBytes("$draftsDir/$fileName", bytes)
@@ -173,24 +173,24 @@ internal object IosPlatformSuites {
     )
 
     private fun iosDuplicateSaveAddsNumericSuffixWithoutOverwriting() = runBlocking {
-        withIosFilesSandbox { files, documentsDir, _ ->
+        withIosAudioRepositorySandbox { repository, documentsDir, _ ->
             val first = encodeWavPcm16(PcmClip(shortArrayOf(10, 20), 48_000))
             val second = encodeWavPcm16(PcmClip(shortArrayOf(30, 40), 48_000))
-            files.save("take.wav", first)
-            files.save("take.wav", second)
+            repository.save("take.wav", first)
+            repository.save("take.wav", second)
 
             val names = fileManager.contentsOfDirectoryAtPath(documentsDir, error = null)
                 .orEmpty().filterIsInstance<String>().toSet()
             assertEquals(setOf("take.wav", "take-2.wav"), names)
-            assertContentEquals(shortArrayOf(10, 20), files.load(NSURL.fileURLWithPath("$documentsDir/take.wav")).clip.samples)
-            assertContentEquals(shortArrayOf(30, 40), files.load(NSURL.fileURLWithPath("$documentsDir/take-2.wav")).clip.samples)
+            assertContentEquals(shortArrayOf(10, 20), repository.load(NSURL.fileURLWithPath("$documentsDir/take.wav")).clip.samples)
+            assertContentEquals(shortArrayOf(30, 40), repository.load(NSURL.fileURLWithPath("$documentsDir/take-2.wav")).clip.samples)
         }
     }
 
     private fun iosRecoveryIsIdempotentWhenIdenticalWavAlreadyPublished() = runBlocking {
-        withIosFilesSandbox { files, documentsDir, draftsDir ->
+        withIosAudioRepositorySandbox { repository, documentsDir, draftsDir ->
             val samples = shortArrayOf(11, -22, 33)
-            files.save("take.wav", encodeWavPcm16(PcmClip(samples, 48_000)))
+            repository.save("take.wav", encodeWavPcm16(PcmClip(samples, 48_000)))
             val raw = ByteArray(samples.size * Short.SIZE_BYTES)
             for (index in samples.indices) {
                 val value = samples[index].toInt()
@@ -199,7 +199,7 @@ internal object IosPlatformSuites {
             }
             writeAllBytes("$draftsDir/take@48000.pcm", raw)
 
-            assertEquals(1, files.recover())
+            assertEquals(1, repository.recover())
             val names = fileManager.contentsOfDirectoryAtPath(documentsDir, error = null)
                 .orEmpty().filterIsInstance<String>().toSet()
             assertEquals(setOf("take.wav"), names)
@@ -224,30 +224,30 @@ internal object IosPlatformSuites {
             }
             val draftPath = "$draftsDir/fail@48000.pcm"
             writeAllBytes(draftPath, raw)
-            val files = IosFiles(documentsDirectory = documentsPath, draftsDirectory = draftsDir)
+            val repository = IosAudioRepository(documentsDirectory = documentsPath, draftsDirectory = draftsDir)
 
-            assertEquals(0, files.recover())
+            assertEquals(0, repository.recover())
             assertTrue(fileManager.fileExistsAtPath(draftPath))
             assertContentEquals(raw, readAllBytes(draftPath))
 
             // Once the documents directory is usable again, the preserved draft recovers cleanly.
             check(fileManager.removeItemAtPath(documentsPath, error = null))
             check(fileManager.createDirectoryAtPath(documentsPath, withIntermediateDirectories = true, attributes = null, error = null))
-            assertEquals(1, files.recover())
+            assertEquals(1, repository.recover())
             assertFalse(fileManager.fileExistsAtPath(draftPath))
-            assertContentEquals(samples, files.load(NSURL.fileURLWithPath("$documentsPath/fail.wav")).clip.samples)
+            assertContentEquals(samples, repository.load(NSURL.fileURLWithPath("$documentsPath/fail.wav")).clip.samples)
         } finally {
             fileManager.removeItemAtPath(root, error = null)
         }
     }
 
     private fun iosOpenDraftAvoidsCollisionWithExistingPublishedWav() = runBlocking {
-        withIosFilesSandbox { files, documentsDir, draftsDir ->
+        withIosAudioRepositorySandbox { repository, documentsDir, draftsDir ->
             val existing = shortArrayOf(10, 20)
             val fresh = shortArrayOf(30, 40)
-            files.save("take.wav", encodeWavPcm16(PcmClip(existing, 48_000)))
+            repository.save("take.wav", encodeWavPcm16(PcmClip(existing, 48_000)))
 
-            val draft = checkNotNull(files.openDraft("take", 48_000))
+            val draft = checkNotNull(repository.openDraft("take", 48_000))
             try {
                 assertEquals("take-2.wav", draft.displayName)
                 assertTrue(fileManager.fileExistsAtPath("$draftsDir/take-2@48000.pcm"))
@@ -258,12 +258,12 @@ internal object IosPlatformSuites {
                 draft.release()
             }
 
-            assertEquals(1, files.recover())
+            assertEquals(1, repository.recover())
             val names = fileManager.contentsOfDirectoryAtPath(documentsDir, error = null)
                 .orEmpty().filterIsInstance<String>().toSet()
             assertEquals(setOf("take.wav", "take-2.wav"), names)
-            assertContentEquals(existing, files.load(NSURL.fileURLWithPath("$documentsDir/take.wav")).clip.samples)
-            assertContentEquals(fresh, files.load(NSURL.fileURLWithPath("$documentsDir/take-2.wav")).clip.samples)
+            assertContentEquals(existing, repository.load(NSURL.fileURLWithPath("$documentsDir/take.wav")).clip.samples)
+            assertContentEquals(fresh, repository.load(NSURL.fileURLWithPath("$documentsDir/take-2.wav")).clip.samples)
         }
     }
 
@@ -412,16 +412,16 @@ internal object IosPlatformSuites {
         return buffer
     }
 
-    private suspend fun withIosFilesSandbox(
-        block: suspend (files: IosFiles, documentsDir: String, draftsDir: String) -> Unit,
+    private suspend fun withIosAudioRepositorySandbox(
+        block: suspend (repository: IosAudioRepository, documentsDir: String, draftsDir: String) -> Unit,
     ) {
-        val root = createTempDir("ios-files")
+        val root = createTempDir("ios-audio-repository")
         val documentsDir = "$root/documents"
         val draftsDir = "$root/drafts"
         check(fileManager.createDirectoryAtPath(documentsDir, withIntermediateDirectories = true, attributes = null, error = null))
         check(fileManager.createDirectoryAtPath(draftsDir, withIntermediateDirectories = true, attributes = null, error = null))
         try {
-            block(IosFiles(documentsDirectory = documentsDir, draftsDirectory = draftsDir), documentsDir, draftsDir)
+            block(IosAudioRepository(documentsDirectory = documentsDir, draftsDirectory = draftsDir), documentsDir, draftsDir)
         } finally {
             fileManager.removeItemAtPath(root, error = null)
         }

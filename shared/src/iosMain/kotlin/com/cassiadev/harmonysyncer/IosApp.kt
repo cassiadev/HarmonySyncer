@@ -14,7 +14,7 @@ import androidx.compose.ui.uikit.LocalUIViewController
 import androidx.compose.ui.window.ComposeUIViewController
 import com.cassiadev.harmonysyncer.audio.AudioPreviewSession
 import com.cassiadev.harmonysyncer.audio.IosAudio
-import com.cassiadev.harmonysyncer.audio.IosFiles
+import com.cassiadev.harmonysyncer.audio.IosAudioRepository
 import com.cassiadev.harmonysyncer.audio.METRONOME_BEATS_PER_BAR
 import com.cassiadev.harmonysyncer.audio.METRONOME_MAX_BPM
 import com.cassiadev.harmonysyncer.audio.METRONOME_MIN_BPM
@@ -129,7 +129,7 @@ fun makeHarmonySyncerViewController(): UIViewController = ComposeUIViewControlle
 private fun createIosSession(scope: CoroutineScope): AudioPreviewSession<NSURL> {
     val metronome = IosMetronomeSettings()
     val audio = IosAudio(metronome::load)
-    val files = IosFiles()
+    val audioRepository = IosAudioRepository()
     val timestamp = NSDateFormatter().apply {
         locale = NSLocale(localeIdentifier = "en_US_POSIX")
         dateFormat = "yyyyMMdd-HHmmss"
@@ -138,7 +138,7 @@ private fun createIosSession(scope: CoroutineScope): AudioPreviewSession<NSURL> 
         scope = scope,
         ioDispatcher = Dispatchers.IO,
         renderDispatcher = Dispatchers.Default,
-        loadFile = files::load,
+        loadFile = audioRepository::load,
         render = { a, b, settings ->
             val context = currentCoroutineContext()
             preparePreview(a, b, settings, checkActive = { context.ensureActive() })
@@ -146,16 +146,16 @@ private fun createIosSession(scope: CoroutineScope): AudioPreviewSession<NSURL> 
         playPreview = audio::play,
         stopPlayback = audio::stopPlayback,
         closePlayback = audio::close,
-        loadSamplePair = files::loadSamplePair,
+        loadSamplePair = audioRepository::loadSamplePair,
         normalize = { a, b ->
             val context = currentCoroutineContext()
             normalizePreviewRates(a, b, checkActive = { context.ensureActive() })
         },
         recordTake = { name, stop, progress, anchor ->
-            audio.record({ rate -> files.openDraft(name, rate) }, stop, progress, anchor)
+            audio.record({ rate -> audioRepository.openDraft(name, rate) }, stop, progress, anchor)
         },
-        saveRecording = files::save,
-        recoverRecordings = files::recover,
+        saveRecording = audioRepository::save,
+        recoverRecordings = audioRepository::recover,
         fileTimestamp = { timestamp.stringFromDate(NSDate()) },
         loadMetronome = metronome::load,
         saveMetronome = metronome::save,
